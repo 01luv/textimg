@@ -215,6 +215,26 @@ var FONTS = [
    {l:"해바라기",            f:"Sunflower",      s:"g", w:[300,500,700]},
    {l:"나눔고딕코딩",        f:"Nanum Gothic Coding", s:"g", w:[400,700]}
  ]},
+ {g:"일본어 · 명조", items:[
+   {l:"Noto Serif JP (본명조 일본어)", f:"Noto Serif JP", s:"g", w:[200,300,400,500,600,700,800,900]},
+   {l:"싯포리 명조",         f:"Shippori Mincho",  s:"g", w:[400,500,600,700,800]},
+   {l:"젠 올드 명조",        f:"Zen Old Mincho",   s:"g", w:[400,500,600,700,900]},
+   {l:"사와라비 명조",       f:"Sawarabi Mincho",  s:"g", w:[400]},
+   {l:"히나 명조 (가는)",    f:"Hina Mincho",      s:"g", w:[400]},
+   {l:"BIZ UD명조",          f:"BIZ UDMincho",     s:"g", w:[400,700]},
+   {l:"카이세이 데콜",       f:"Kaisei Decol",     s:"g", w:[400,500,700]},
+   {l:"뉴 테고민",           f:"New Tegomin",      s:"g", w:[400]},
+   {l:"유지 슈쿠 (붓글씨)",  f:"Yuji Syuku",       s:"g", w:[400]},
+   {l:"클레 원 (펜글씨)",    f:"Klee One",         s:"g", w:[400,600]}
+ ]},
+ {g:"일본어 · 고딕", items:[
+   {l:"Noto Sans JP (본고딕 일본어)", f:"Noto Sans JP", s:"g", w:[100,200,300,400,500,600,700,800,900]},
+   {l:"젠 카쿠 고딕",        f:"Zen Kaku Gothic New", s:"g", w:[300,400,500,700,900]},
+   {l:"젠 마루 고딕 (둥근)", f:"Zen Maru Gothic",  s:"g", w:[300,400,500,700,900]},
+   {l:"M PLUS 1p",           f:"M PLUS 1p",        s:"g", w:[100,300,400,500,700,800,900]},
+   {l:"코스기 마루 (둥근)",  f:"Kosugi Maru",      s:"g", w:[400]},
+   {l:"델라 고딕 원 (굵은)", f:"Dela Gothic One",  s:"g", w:[400]}
+ ]},
  {g:"손글씨", items:[
    {l:"나눔손글씨 펜",       f:"Nanum Pen Script",   s:"g", w:[400]},
    {l:"나눔손글씨 붓",       f:"Nanum Brush Script", s:"g", w:[400]},
@@ -271,6 +291,7 @@ function defText(){
     ls: last ? last.ls : 0,
     align: last ? last.align : "center",
     color: last ? last.color : "#3d4451",
+    xs: last ? last.xs : 100,
     opacity: 100, mt: 0
   };
 }
@@ -508,7 +529,10 @@ function render(){
     var m = { b:b, h:0 };
     if(b.type === "text"){
       mctx.font = fontStr(b.weight, b.size, b.font);
-      m.lines = wrap(b.text, inner, b.ls);
+      m.sx = (b.xs == null ? 100 : b.xs)/100;
+      m.boxW = inner / m.sx;
+      m.sp2 = b.ls / m.sx;
+      m.lines = wrap(b.text, m.boxW, m.sp2);
       m.lineH = b.size * (b.lh/100);
       m.h = m.lines.length * m.lineH;
     } else if(b.type === "div"){
@@ -553,8 +577,10 @@ function render(){
       ctx.fillStyle = b.color;
       ctx.font = fontStr(b.weight, b.size, b.font);
       mctx.font = ctx.font;
+      ctx.translate(doc.pad, 0);
+      ctx.scale(m.sx, 1);
       for(var k=0;k<m.lines.length;k++){
-        drawLine(ctx, m.lines[k], doc.pad, y + k*m.lineH + (m.lineH - b.size)/2, b.ls, b.align, inner);
+        drawLine(ctx, m.lines[k], 0, y + k*m.lineH + (m.lineH - b.size)/2, m.sp2, b.align, m.boxW);
       }
       ctx.restore();
     } else if(b.type === "div"){
@@ -665,6 +691,23 @@ function segRow(b, key, labelText, opts){
   return rowWrap(labelText, box);
 }
 
+var gapRows = [];
+function gapRow(b){
+  var inp = el("input");
+  inp.type = "range"; inp.min = -200; inp.max = 400; inp.value = (b.mt||0);
+  var rv = el("span","rv");
+  function upd(){
+    var i = doc.blocks.indexOf(b);
+    var base = (i > 0) ? doc.gap : 0;
+    var sign = (b.mt||0) >= 0 ? "+" : "";
+    rv.textContent = sign + (b.mt||0) + "px (실제 " + Math.round(base + (b.mt||0)) + "px)";
+  }
+  inp.addEventListener("input", function(){ b.mt = +inp.value; upd(); queue(); });
+  upd();
+  gapRows.push({ b:b, rv:rv, upd:upd });
+  return rowWrap("이 블록 위 간격", inp, rv);
+}
+
 function grid2(a, c){
   var g = el("div","g2 row");
   a.classList.remove("row"); c.classList.remove("row");
@@ -698,9 +741,10 @@ function buildBody(b, card){
     body.appendChild(rangeRow(b,"size","글자 크기",8,220,"px"));
     body.appendChild(rangeRow(b,"lh","줄 간격",100,300,"%"));
     body.appendChild(rangeRow(b,"ls","자간",-10,40,"px"));
+    body.appendChild(rangeRow(b,"xs","장평 (가로 폭)",40,200,"%"));
     body.appendChild(segRow(b,"align","정렬",[["left","왼쪽"],["center","가운데"],["right","오른쪽"]]));
     body.appendChild(grid2(colorRow(b,"color","글자색"), rangeRow(b,"opacity","불투명도",10,100,"%")));
-    body.appendChild(rangeRow(b,"mt","위 여백 추가",0,300,"px"));
+    body.appendChild(gapRow(b));
 
   } else if(b.type === "div"){
     var st = el("select");
@@ -743,7 +787,7 @@ function buildBody(b, card){
 
     body.appendChild(segRow(b,"align","가로 위치",[["left","왼쪽"],["center","가운데"],["right","오른쪽"]]));
     body.appendChild(colorRow(b,"color","색"));
-    body.appendChild(rangeRow(b,"mt","위 여백 추가",0,300,"px"));
+    body.appendChild(gapRow(b));
 
   } else {
     var fi = el("input"); fi.type = "file"; fi.accept = "image/*";
@@ -765,7 +809,7 @@ function buildBody(b, card){
     body.appendChild(rangeRow(b,"w","크기",5,100,"%"));
     body.appendChild(rangeRow(b,"r","모서리 둥글기",0,200,"px"));
     body.appendChild(segRow(b,"align","가로 위치",[["left","왼쪽"],["center","가운데"],["right","오른쪽"]]));
-    body.appendChild(rangeRow(b,"mt","위 여백 추가",0,300,"px"));
+    body.appendChild(gapRow(b));
   }
 
   return body;
@@ -830,6 +874,7 @@ function buildCard(b){
 
 function renderList(){
   var list = $("blist");
+  gapRows = [];
   list.innerHTML = "";
   if(!doc.blocks.length){
     var e = el("div","empty");
@@ -861,6 +906,9 @@ function bindRange(id, outId, key, unit){
 }
 bindRange("pad","vPad","pad","px");
 bindRange("gap","vGap","gap","px");
+$("gap").addEventListener("input", function(){
+  gapRows.forEach(function(g){ g.upd(); });
+});
 bindRange("ovA","vOv","ovA","%");
 
 $("preset").addEventListener("change", function(){
