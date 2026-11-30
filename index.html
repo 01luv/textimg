@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>텍스트 이미지 생성기</title>
+<style>
+  :root{
+    --bg:#15161a; --panel:#1e2027; --panel2:#262932; --line:#343845;
+    --tx:#e8eaf0; --tx2:#9aa0b0; --accent:#7c9cf0; --warn:#ffcf8a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--tx);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",sans-serif;
+    -webkit-text-size-adjust:100%}
+  .wrap{max-width:1200px;margin:0 auto;padding:14px 14px 70px}
+  h1{font-size:17px;margin:4px 0 2px;font-weight:600;letter-spacing:-.01em}
+  .sub{font-size:12px;color:var(--tx2);margin:0 0 14px;line-height:1.6}
+  .cols{display:flex;gap:16px;align-items:flex-start}
+  @media (max-width:880px){ .cols{display:block} }
+
+  .pv{flex:1 1 50%;min-width:0;position:sticky;top:10px}
+  @media (max-width:880px){ .pv{position:static;margin-bottom:16px} }
+  .stage{background:
+      linear-gradient(45deg,#2a2d36 25%,transparent 25%),
+      linear-gradient(-45deg,#2a2d36 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#2a2d36 75%),
+      linear-gradient(-45deg,transparent 75%,#2a2d36 75%);
+    background-size:18px 18px;background-position:0 0,0 9px,9px -9px,-9px 0;
+    border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;justify-content:center}
+  #out{max-width:100%;height:auto;display:block;border-radius:4px;box-shadow:0 4px 24px rgba(0,0,0,.45)}
+  .pvnote{font-size:11.5px;color:var(--tx2);margin:8px 2px 0;line-height:1.6}
+  .btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  button.go{flex:1;min-width:130px;background:var(--accent);color:#0f1116;border:0;
+    border-radius:9px;padding:12px 14px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+  button.gh{background:var(--panel2);color:var(--tx);border:1px solid var(--line);
+    border-radius:9px;padding:12px 14px;font-size:13px;cursor:pointer;font-family:inherit}
+
+  .ct{flex:1 1 50%;min-width:0}
+  .sec{background:var(--panel);border:1px solid var(--line);border-radius:11px;
+    margin-bottom:10px;overflow:hidden}
+  .sechd{cursor:pointer;padding:12px 14px;font-size:13.5px;font-weight:600;user-select:none}
+  .sechd::after{content:"＋";float:right;color:var(--tx2);font-weight:400}
+  .sec.open .sechd::after{content:"－"}
+  .secbody{display:none;padding:2px 14px 14px;border-top:1px solid var(--line)}
+  .sec.open .secbody{display:block}
+
+  .row{margin-top:12px}
+  .row:first-child{margin-top:10px}
+  label{display:block;font-size:11.5px;color:var(--tx2);margin-bottom:5px}
+  input[type=text],input[type=number],select,textarea{
+    width:100%;background:var(--panel2);color:var(--tx);border:1px solid var(--line);
+    border-radius:8px;padding:9px 10px;font-size:14px;font-family:inherit;
+    -webkit-appearance:none;appearance:none}
+  select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%239aa0b0'/></svg>");
+    background-repeat:no-repeat;background-position:right 11px center;padding-right:28px}
+  textarea{min-height:96px;resize:vertical;line-height:1.65}
+  input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+  input[type=color]{width:100%;height:38px;padding:2px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:8px}
+  input[type=file]{font-size:12px;color:var(--tx2);width:100%}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .seg{display:flex;gap:6px}
+  .seg button{flex:1;background:var(--panel2);color:var(--tx2);border:1px solid var(--line);
+    border-radius:8px;padding:9px 4px;font-size:12.5px;cursor:pointer;font-family:inherit}
+  .seg button.on{background:var(--accent);color:#0f1116;border-color:var(--accent);font-weight:700}
+  .rv{float:right;color:var(--tx);font-variant-numeric:tabular-nums;font-size:11.5px}
+  .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--tx)}
+  .chk input{width:17px;height:17px;accent-color:var(--accent)}
+  .hint{font-size:11px;color:var(--tx2);margin-top:6px;line-height:1.55}
+  .warn{display:none;margin-top:8px;font-size:11.5px;line-height:1.6;color:var(--warn);
+    background:rgba(255,180,80,.09);border:1px solid rgba(255,180,80,.25);
+    border-radius:8px;padding:9px 10px}
+  .warn.on{display:block}
+
+  /* blocks */
+  .blist{margin-bottom:10px}
+  .blk{background:var(--panel);border:1px solid var(--line);border-radius:11px;
+    margin-bottom:9px;overflow:hidden}
+  .blk.open{border-color:#4a5168}
+  .bhd{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 13px;cursor:pointer}
+  .btag{font-size:10.5px;font-weight:700;letter-spacing:.03em;color:#0f1116;
+    background:var(--tx2);border-radius:5px;padding:3px 6px;flex:none}
+  .blk[data-type=text] .btag{background:#7c9cf0}
+  .blk[data-type=div] .btag{background:#8fcf9f}
+  .blk[data-type=img] .btag{background:#e3a06a}
+  .bprev{flex:1;min-width:0;font-size:12px;color:var(--tx2);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .bbtn{display:flex;gap:3px;flex:none}
+  .bbtn button{background:transparent;border:1px solid var(--line);color:var(--tx2);
+    border-radius:6px;width:27px;height:27px;font-size:12px;cursor:pointer;padding:0;
+    line-height:1;font-family:inherit}
+  .bbtn button:hover{color:var(--tx);border-color:#4a5168}
+  .bbody{display:none;padding:2px 13px 14px;border-top:1px solid var(--line)}
+  .blk.open .bbody{display:block}
+  .add{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .add button{flex:1;min-width:92px;background:var(--panel2);border:1px dashed var(--line);
+    color:var(--tx);border-radius:9px;padding:11px 6px;font-size:12.5px;cursor:pointer;
+    font-family:inherit}
+  .add button:hover{border-color:var(--accent);color:var(--accent)}
+  .empty{font-size:12px;color:var(--tx2);text-align:center;padding:22px 10px;
+    border:1px dashed var(--line);border-radius:11px;margin-bottom:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>텍스트 이미지 생성기</h1>
+  <p class="sub">블록을 쌓아서 만들어요. 블록마다 폰트·크기·색을 따로 줄 수 있어요.</p>
+
+  <div class="cols">
+    <div class="pv">
+      <div class="stage"><img id="out" alt="미리보기"></div>
+      <div class="btns">
+        <button class="go" id="dl">PNG 저장</button>
+        <button class="gh" id="reset">전체 초기화</button>
+      </div>
+      <p class="pvnote">저장 버튼이 안 먹으면 위 이미지를 <b>길게 눌러</b>(아이폰) 또는 <b>우클릭</b>해서 저장하면 돼요.</p>
+      <div class="warn" id="fwarn"></div>
+    </div>
+
+    <div class="ct">
+      <div class="add">
+        <button data-add="text">＋ 텍스트</button>
+        <button data-add="div">＋ 구분선</button>
+        <button data-add="img">＋ 사진</button>
+      </div>
+      <div class="blist" id="blist"></div>
+
+      <div class="sec" id="secCanvas">
+        <div class="sechd">캔버스 · 배경</div>
+        <div class="secbody">
+          <div class="row">
+            <label>크기</label>
+            <select id="preset">
+              <option value="1080x1080">정사각형 1080 × 1080</option>
+              <option value="1080x1350">세로 1080 × 1350 (4:5)</option>
+              <option value="1080x1920">세로 1080 × 1920 (9:16)</option>
+              <option value="1350x1080">가로 1350 × 1080 (5:4)</option>
+              <option value="1920x1080">가로 1920 × 1080 (16:9)</option>
+              <option value="auto">가로 1080 · 높이 자동</option>
+              <option value="custom">직접 입력</option>
+            </select>
+          </div>
+          <div class="g2 row" id="customRow" style="display:none">
+            <div><label>가로(px)</label><input type="number" id="cw" value="1080"></div>
+            <div><label>세로(px)</label><input type="number" id="ch" value="1080"></div>
+          </div>
+          <div class="row"><label>바깥 여백 <span class="rv" id="vPad"></span></label>
+            <input type="range" id="pad" min="0" max="300" value="90"></div>
+          <div class="row"><label>블록 사이 기본 간격 <span class="rv" id="vGap"></span></label>
+            <input type="range" id="gap" min="0" max="200" value="36"></div>
+          <div class="row">
+            <label>세로 위치</label>
+            <div class="seg" id="valign">
+              <button data-v="top">위</button>
+              <button data-v="middle" class="on">가운데</button>
+              <button data-v="bottom">아래</button>
+            </div>
+          </div>
+          <div class="row"><label>배경색</label><input type="color" id="bgc" value="#ffffff"></div>
+          <div class="row"><label class="chk"><input type="checkbox" id="transparent"> 배경 투명하게</label></div>
+          <div class="row">
+            <label>배경 사진 (화면 전체에 깔림)</label>
+            <input type="file" id="bgFile" accept="image/*">
+          </div>
+          <div class="g2 row">
+            <div><label>배경 덮개 <span class="rv" id="vOv"></span></label>
+              <input type="range" id="ovA" min="0" max="100" value="0"></div>
+            <div><label>덮개 색</label><input type="color" id="ovC" value="#ffffff"></div>
+          </div>
+          <div class="row"><button class="gh" id="bgClear" style="width:100%">배경 사진 빼기</button></div>
+        </div>
+      </div>
+
+      <div class="sec" id="secFont">
+        <div class="sechd">폰트 직접 추가</div>
+        <div class="secbody">
+          <div class="row">
+            <label>폰트 파일 (.ttf / .otf / .woff / .woff2)</label>
+            <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/*" multiple>
+            <p class="hint">올린 폰트는 각 블록의 폰트 목록 맨 위 &lt;내 폰트&gt;에 들어가요. 새로고침하면 사라지니 그때 다시 올리면 돼요.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ===================== 폰트 목록 ===================== */
+var FONTS = [
+ {g:"내 폰트", items:[]},
+ {g:"명조 · 바탕", items:[
+   {l:"조선일보명조체",      f:"ChosunIlboMyungjo",  s:"nn", u:"https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/Chosunilbo_myungjo.woff", w:[400]},
+   {l:"조선신명조",          f:"JoseonShinmyeongjo", s:"nn", u:"https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-04@1.1/ChosunSm.woff", w:[400]},
+   {l:"조선굵은명조",        f:"JoseonBoldMyongjo",  s:"nn", u:"https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-04@1.0/ChosunKm.woff", w:[400]},
+   {l:"조선궁서체",          f:"JoseonPalace",       s:"nn", u:"https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-04@1.0/ChosunGs.woff", w:[400]},
+   {l:"나눔명조",            f:"Nanum Myeongjo", s:"g", w:[400,700,800]},
+   {l:"본명조 (Noto Serif)", f:"Noto Serif KR",  s:"g", w:[200,300,400,500,600,700,900]},
+   {l:"고운바탕",            f:"Gowun Batang",   s:"g", w:[400,700]},
+   {l:"송명",                f:"Song Myung",     s:"g", w:[400]},
+   {l:"함렛",                f:"Hahmlet",        s:"g", w:[100,200,300,400,500,600,700,800,900]}
+ ]},
+ {g:"고딕 · 산스", items:[
+   {l:"본고딕 (Noto Sans)",  f:"Noto Sans KR",   s:"g", w:[100,200,300,400,500,600,700,800,900]},
+   {l:"프리텐다드",          f:"Pretendard-Regular", s:"nn", u:"https://fastly.jsdelivr.net/gh/Project-Noonnu/noonfonts_2107@1.1/Pretendard-Regular.woff", w:[400]},
+   {l:"나눔고딕",            f:"Nanum Gothic",   s:"g", w:[400,700,800]},
+   {l:"고운돋움",            f:"Gowun Dodum",    s:"g", w:[400]},
+   {l:"고딕 A1",             f:"Gothic A1",      s:"g", w:[100,200,300,400,500,600,700,800,900]},
+   {l:"IBM Plex Sans KR",    f:"IBM Plex Sans KR", s:"g", w:[100,200,300,400,500,600,700]},
+   {l:"조선가는고딕",        f:"JoseonGaneGothic", s:"nn", u:"https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-04@1.0/ChosunSg.woff", w:[400]},
+   {l:"해바라기",            f:"Sunflower",      s:"g", w:[300,500,700]},
+   {l:"나눔고딕코딩",        f:"Nanum Gothic Coding", s:"g", w:[400,700]}
+ ]},
+ {g:"손글씨", items:[
+   {l:"나눔손글씨 펜",       f:"Nanum Pen Script",   s:"g", w:[400]},
+   {l:"나눔손글씨 붓",       f:"Nanum Brush Script", s:"g", w:[400]},
+   {l:"개구",                f:"Gaegu",          s:"g", w:[300,400,700]},
+   {l:"감자꽃",              f:"Gamja Flower",   s:"g", w:[400]},
+   {l:"동해독도",            f:"East Sea Dokdo", s:"g", w:[400]},
+   {l:"기랑해랑",            f:"Kirang Haerang", s:"g", w:[400]},
+   {l:"싱글데이",            f:"Single Day",     s:"g", w:[400]},
+   {l:"하이멜로디",          f:"Hi Melody",      s:"g", w:[400]},
+   {l:"푸어스토리",          f:"Poor Story",     s:"g", w:[400]},
+   {l:"귀여운글꼴",          f:"Cute Font",      s:"g", w:[400]}
+ ]},
+ {g:"제목 · 장식", items:[
+   {l:"검은고딕",            f:"Black Han Sans", s:"g", w:[400]},
+   {l:"도현",                f:"Do Hyeon",       s:"g", w:[400]},
+   {l:"주아",                f:"Jua",            s:"g", w:[400]},
+   {l:"연성",                f:"Yeon Sung",      s:"g", w:[400]},
+   {l:"스타일리시",          f:"Stylish",        s:"g", w:[400]},
+   {l:"동글",                f:"Dongle",         s:"g", w:[300,400,700]},
+   {l:"베이글팻원",          f:"Bagel Fat One",  s:"g", w:[400]},
+   {l:"모이라이원",          f:"Moirai One",     s:"g", w:[400]}
+ ]}
+];
+
+function $(id){ return document.getElementById(id); }
+function el(tag, cls){ var e = document.createElement(tag); if(cls) e.className = cls; return e; }
+
+var cv = document.createElement("canvas"), ctx = cv.getContext("2d");
+var mcv = document.createElement("canvas"), mctx = mcv.getContext("2d");
+
+var WEIGHT_NAMES = {100:"100 Thin",200:"200 ExtraLight",300:"300 Light",400:"400 Regular",
+  500:"500 Medium",600:"600 SemiBold",700:"700 Bold",800:"800 ExtraBold",900:"900 Black"};
+
+/* ===================== 상태 ===================== */
+var doc = null;
+var imgs = {};          // blockId -> HTMLImageElement
+var bgImg = null;
+var outUrl = null;
+var seq = 1;
+var userSeq = 0;
+var openSet = {};
+
+function uid(){ return "b" + (seq++); }
+
+function defText(){
+  var last = null;
+  if(doc) for(var i=doc.blocks.length-1;i>=0;i--) if(doc.blocks[i].type==="text"){ last = doc.blocks[i]; break; }
+  return {
+    id: uid(), type:"text", text:"",
+    font: last ? last.font : "ChosunIlboMyungjo",
+    weight: last ? last.weight : 400,
+    size: last ? last.size : 40,
+    lh: last ? last.lh : 175,
+    ls: last ? last.ls : 0,
+    align: last ? last.align : "center",
+    color: last ? last.color : "#3d4451",
+    opacity: 100, mt: 0
+  };
+}
+function defDiv(){
+  return { id: uid(), type:"div", style:"solid", glyph:"· · ·",
+    font:"ChosunIlboMyungjo", weight:400, size:34,
+    len:30, t:1, color:"#9aa2b0", align:"center", mt:0 };
+}
+function defImg(){
+  return { id: uid(), type:"img", w:100, r:0, align:"center", mt:0 };
+}
+
+function blankDoc(){
+  return { blocks:[], preset:"1080x1080", cw:1080, ch:1080,
+    pad:90, gap:36, valign:"middle", bg:"#ffffff", transparent:false,
+    ovA:0, ovC:"#ffffff" };
+}
+
+/* ===================== 저장/복원 ===================== */
+var KEY = "textimg.v2";
+function save(){
+  try{
+    var copy = JSON.parse(JSON.stringify(doc));
+    localStorage.setItem(KEY, JSON.stringify(copy));
+  }catch(e){}
+}
+function load(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    if(!raw) return null;
+    var d = JSON.parse(raw);
+    if(!d || !d.blocks) return null;
+    var mx = 0;
+    d.blocks.forEach(function(b){
+      var n = parseInt(String(b.id).replace("b",""),10);
+      if(n > mx) mx = n;
+    });
+    seq = mx + 1;
+    return d;
+  }catch(e){ return null; }
+}
+
+/* ===================== 폰트 로딩 ===================== */
+var injected = {}, fontTried = {}, fontFail = {};
+
+function gfUrl(e){
+  var fam = e.f.replace(/ /g,"+");
+  if(e.w && e.w.length > 1) return "https://fonts.googleapis.com/css2?family="+fam+":wght@"+e.w.join(";")+"&display=swap";
+  return "https://fonts.googleapis.com/css2?family="+fam+"&display=swap";
+}
+
+function injectOnce(e){
+  if(injected[e.f]) return injected[e.f];
+  var p;
+  if(e.s === "g"){
+    p = new Promise(function(res){
+      var lk = document.createElement("link");
+      lk.rel = "stylesheet"; lk.href = gfUrl(e);
+      lk.onload = function(){ res(true); };
+      lk.onerror = function(){ res(false); };
+      document.head.appendChild(lk);
+      setTimeout(function(){ res(true); }, 6000);
+    });
+  } else if(e.s === "nn"){
+    var st = document.createElement("style");
+    st.textContent = '@font-face{font-family:"'+e.f+'";src:url("'+e.u+'") format("woff");font-weight:normal;font-style:normal;font-display:swap;}';
+    document.head.appendChild(st);
+    p = Promise.resolve(true);
+  } else p = Promise.resolve(true);
+  injected[e.f] = p;
+  return p;
+}
+
+function ensureFont(e){
+  if(!e) return Promise.resolve(false);
+  if(fontTried[e.f]) return fontTried[e.f];
+  fontTried[e.f] = injectOnce(e).then(function(){
+    var ws = (e.w && e.w.length) ? e.w : [400];
+    return Promise.all(ws.map(function(w){
+      return document.fonts.load(w + ' 64px "' + e.f + '"').catch(function(){ return null; });
+    }));
+  }).then(function(){
+    return document.fonts.ready;
+  }).then(function(){
+    var ok = document.fonts.check('400 64px "' + e.f + '"');
+    if(!ok) fontFail[e.f] = e;
+    return ok;
+  }).catch(function(){ fontFail[e.f] = e; return false; });
+  return fontTried[e.f];
+}
+
+function findFont(fam){
+  for(var i=0;i<FONTS.length;i++)
+    for(var j=0;j<FONTS[i].items.length;j++)
+      if(FONTS[i].items[j].f === fam) return FONTS[i].items[j];
+  return null;
+}
+
+function syncWarn(){
+  var bad = [];
+  Object.keys(fontFail).forEach(function(f){
+    var used = doc.blocks.some(function(b){ return b.font === f && (b.type==="text" || (b.type==="div" && b.style==="glyph")); });
+    if(used) bad.push(fontFail[f].l);
+  });
+  var w = $("fwarn");
+  if(!bad.length){ w.classList.remove("on"); return; }
+  w.textContent = "불러오지 못한 폰트: " + bad.join(", ") + " — 아티팩트 미리보기에선 외부 폰트 CDN이 막혀 있어요. HTML 파일을 직접 열거나 '폰트 직접 추가'로 올려서 쓰면 돼요.";
+  w.classList.add("on");
+}
+
+function loadNeeded(){
+  var need = {};
+  doc.blocks.forEach(function(b){
+    if(b.type === "text" || (b.type === "div" && b.style === "glyph")) need[b.font] = 1;
+  });
+  var ps = Object.keys(need).filter(function(f){ return !fontTried[f]; })
+    .map(function(f){ return ensureFont(findFont(f)); });
+  if(ps.length) Promise.all(ps).then(function(){ render(); syncWarn(); });
+  else syncWarn();
+}
+
+/* ===================== 텍스트 측정 ===================== */
+function fontStr(w, size, fam){ return w + " " + size + 'px "' + fam + '", serif'; }
+
+function lineW(s, sp){
+  if(!s) return 0;
+  if(sp === 0) return mctx.measureText(s).width;
+  var arr = Array.from(s), t = 0;
+  for(var i=0;i<arr.length;i++) t += mctx.measureText(arr[i]).width;
+  return t + sp * Math.max(0, arr.length - 1);
+}
+
+function wrap(text, maxW, sp){
+  var out = [];
+  String(text).split("\n").forEach(function(para){
+    if(para === ""){ out.push(""); return; }
+    var line = "", arr = Array.from(para);
+    for(var i=0;i<arr.length;i++){
+      var ch = arr[i], test = line + ch;
+      if(line !== "" && lineW(test, sp) > maxW){
+        var k = line.lastIndexOf(" ");
+        if(k > 0 && /[A-Za-z0-9]/.test(ch) && /[A-Za-z0-9]/.test(line.charAt(k+1))){
+          out.push(line.slice(0,k)); line = line.slice(k+1) + ch;
+        } else { out.push(line); line = ch; }
+      } else line = test;
+    }
+    out.push(line);
+  });
+  return out;
+}
+
+function drawLine(c, s, x, y, sp, align, maxW){
+  if(!s) return;
+  if(sp === 0){
+    c.textAlign = align;
+    var ax = align === "left" ? x : (align === "right" ? x + maxW : x + maxW/2);
+    c.fillText(s, ax, y);
+    return;
+  }
+  var arr = Array.from(s), w = lineW(s, sp);
+  var sx = align === "left" ? x : (align === "right" ? x + maxW - w : x + (maxW - w)/2);
+  c.textAlign = "left";
+  for(var i=0;i<arr.length;i++){
+    c.fillText(arr[i], sx, y);
+    sx += mctx.measureText(arr[i]).width + sp;
+  }
+}
+
+/* ===================== 그리기 보조 ===================== */
+function hexA(hex, a){
+  var h = String(hex).replace("#","");
+  if(h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  var n = parseInt(h,16) || 0;
+  return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+a+")";
+}
+function roundRect(c,x,y,w,h,r){
+  r = Math.min(r, w/2, h/2);
+  c.beginPath(); c.moveTo(x+r,y);
+  c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
+  c.arcTo(x,y+h,x,y,r);     c.arcTo(x,y,x+w,y,r);
+  c.closePath();
+}
+function drawCover(c,img,x,y,w,h){
+  var ir = img.width/img.height, br = w/h, sw,sh,sx,sy;
+  if(ir > br){ sh = img.height; sw = sh*br; sx = (img.width-sw)/2; sy = 0; }
+  else { sw = img.width; sh = sw/br; sx = 0; sy = (img.height-sh)/2; }
+  c.drawImage(img, sx,sy,sw,sh, x,y,w,h);
+}
+function divH(b){
+  if(b.style === "glyph") return b.size * 1.15;
+  if(b.style === "double") return b.t + Math.max(3, b.t*3);
+  return b.t;
+}
+function drawRule(c, b, x0, y, boxW){
+  var w = boxW * (b.len/100);
+  var sx = b.align === "left" ? x0 : (b.align === "right" ? x0 + boxW - w : x0 + (boxW - w)/2);
+  var ex = sx + w, yy = y + b.t/2;
+  c.save();
+  c.strokeStyle = b.color; c.fillStyle = b.color;
+  c.lineWidth = b.t; c.setLineDash([]); c.lineCap = "butt";
+  if(b.style === "solid"){ c.beginPath(); c.moveTo(sx,yy); c.lineTo(ex,yy); c.stroke(); }
+  else if(b.style === "dashed"){ c.setLineDash([b.t*6, b.t*5]); c.beginPath(); c.moveTo(sx,yy); c.lineTo(ex,yy); c.stroke(); }
+  else if(b.style === "dotted"){ c.lineCap = "round"; c.setLineDash([0.1, b.t*3.2]); c.beginPath(); c.moveTo(sx,yy); c.lineTo(ex,yy); c.stroke(); }
+  else if(b.style === "double"){
+    var g = Math.max(3, b.t*3);
+    c.beginPath(); c.moveTo(sx,yy); c.lineTo(ex,yy); c.stroke();
+    c.beginPath(); c.moveTo(sx,yy+g); c.lineTo(ex,yy+g); c.stroke();
+  } else if(b.style === "fade"){
+    var gr = c.createLinearGradient(sx,0,ex,0);
+    gr.addColorStop(0, hexA(b.color,0));
+    gr.addColorStop(.5, hexA(b.color,1));
+    gr.addColorStop(1, hexA(b.color,0));
+    c.fillStyle = gr; c.fillRect(sx, y, w, b.t);
+  }
+  c.restore();
+}
+
+/* ===================== 렌더 ===================== */
+function canvasSize(){
+  var p = doc.preset;
+  if(p === "auto") return { W:1080, H:0, auto:true };
+  if(p === "custom") return { W: Math.max(50,+doc.cw||1080), H: Math.max(50,+doc.ch||1080), auto:false };
+  var a = p.split("x");
+  return { W:+a[0], H:+a[1], auto:false };
+}
+
+function render(){
+  if(!doc) return;
+  var cs = canvasSize(), W = cs.W;
+  var inner = Math.max(10, W - doc.pad*2);
+
+  mcv.width = 10; mcv.height = 10;
+
+  var meas = doc.blocks.map(function(b){
+    var m = { b:b, h:0 };
+    if(b.type === "text"){
+      mctx.font = fontStr(b.weight, b.size, b.font);
+      m.lines = wrap(b.text, inner, b.ls);
+      m.lineH = b.size * (b.lh/100);
+      m.h = m.lines.length * m.lineH;
+    } else if(b.type === "div"){
+      if(b.style === "glyph") mctx.font = fontStr(b.weight, b.size, b.font);
+      m.h = divH(b);
+    } else {
+      var im = imgs[b.id];
+      if(im){ m.iw = inner * (b.w/100); m.h = m.iw * (im.height/im.width); }
+      else { m.h = 0; m.skip = true; }
+    }
+    return m;
+  });
+
+  var contentH = 0;
+  meas.forEach(function(m,i){ contentH += m.h + (i ? doc.gap : 0) + (m.b.mt||0); });
+
+  var H = cs.auto ? Math.max(60, Math.round(contentH + doc.pad*2)) : cs.H;
+
+  cv.width = W; cv.height = H;
+  ctx.clearRect(0,0,W,H);
+  if(!doc.transparent){ ctx.fillStyle = doc.bg; ctx.fillRect(0,0,W,H); }
+  if(bgImg){
+    drawCover(ctx, bgImg, 0,0, W,H);
+    if(doc.ovA > 0){ ctx.fillStyle = hexA(doc.ovC, doc.ovA/100); ctx.fillRect(0,0,W,H); }
+  }
+
+  var avail = H - doc.pad*2, y;
+  if(doc.valign === "top") y = doc.pad;
+  else if(doc.valign === "bottom") y = doc.pad + Math.max(0, avail - contentH);
+  else y = doc.pad + Math.max(0, (avail - contentH)/2);
+
+  ctx.textBaseline = "top";
+
+  meas.forEach(function(m, i){
+    var b = m.b;
+    if(i) y += doc.gap;
+    y += (b.mt||0);
+    if(m.skip){ return; }
+    if(b.type === "text"){
+      ctx.save();
+      ctx.globalAlpha = (b.opacity == null ? 100 : b.opacity)/100;
+      ctx.fillStyle = b.color;
+      ctx.font = fontStr(b.weight, b.size, b.font);
+      mctx.font = ctx.font;
+      for(var k=0;k<m.lines.length;k++){
+        drawLine(ctx, m.lines[k], doc.pad, y + k*m.lineH + (m.lineH - b.size)/2, b.ls, b.align, inner);
+      }
+      ctx.restore();
+    } else if(b.type === "div"){
+      if(b.style === "glyph"){
+        ctx.save();
+        ctx.fillStyle = b.color;
+        ctx.font = fontStr(b.weight, b.size, b.font);
+        mctx.font = ctx.font;
+        drawLine(ctx, b.glyph, doc.pad, y + (m.h - b.size)/2, 0, b.align, inner);
+        ctx.restore();
+      } else drawRule(ctx, b, doc.pad, y, inner);
+    } else {
+      var im = imgs[b.id];
+      var ix = b.align === "left" ? doc.pad
+             : (b.align === "right" ? W - doc.pad - m.iw : (W - m.iw)/2);
+      ctx.save();
+      if(b.r > 0){ roundRect(ctx, ix, y, m.iw, m.h, b.r); ctx.clip(); }
+      ctx.drawImage(im, ix, y, m.iw, m.h);
+      ctx.restore();
+    }
+    y += m.h;
+  });
+
+  publish();
+}
+
+function publish(){
+  if(cv.toBlob){
+    cv.toBlob(function(bl){
+      if(!bl) return;
+      if(outUrl) URL.revokeObjectURL(outUrl);
+      outUrl = URL.createObjectURL(bl);
+      $("out").src = outUrl;
+    }, "image/png");
+  } else $("out").src = cv.toDataURL("image/png");
+}
+
+var rt = null;
+function queue(){ clearTimeout(rt); rt = setTimeout(function(){ render(); save(); }, 90); }
+
+/* ===================== 블록 UI ===================== */
+function fontSelect(cur){
+  var sel = el("select");
+  FONTS.forEach(function(grp){
+    if(!grp.items.length) return;
+    var og = el("optgroup"); og.label = grp.g;
+    grp.items.forEach(function(e){
+      var o = el("option"); o.value = e.f; o.textContent = e.l; og.appendChild(o);
+    });
+    sel.appendChild(og);
+  });
+  sel.value = cur;
+  if(!sel.value) sel.selectedIndex = 0;
+  return sel;
+}
+
+function weightSelect(fam, cur){
+  var e = findFont(fam), ws = (e && e.w && e.w.length) ? e.w : [400];
+  var sel = el("select");
+  ws.forEach(function(w){
+    var o = el("option"); o.value = w; o.textContent = WEIGHT_NAMES[w] || String(w);
+    sel.appendChild(o);
+  });
+  sel.value = (ws.indexOf(+cur) >= 0) ? cur : (ws.indexOf(400) >= 0 ? 400 : ws[0]);
+  sel.disabled = ws.length < 2;
+  return sel;
+}
+
+function rowWrap(labelText, node, rvNode){
+  var r = el("div","row");
+  if(labelText != null){
+    var l = el("label"); l.textContent = labelText;
+    if(rvNode) l.appendChild(rvNode);
+    r.appendChild(l);
+  }
+  r.appendChild(node);
+  return r;
+}
+
+function rangeRow(b, key, labelText, min, max, unit){
+  var inp = el("input"); inp.type = "range"; inp.min = min; inp.max = max; inp.value = b[key];
+  var rv = el("span","rv"); rv.textContent = b[key] + (unit||"");
+  inp.addEventListener("input", function(){
+    b[key] = +inp.value; rv.textContent = inp.value + (unit||""); queue();
+  });
+  return rowWrap(labelText, inp, rv);
+}
+
+function colorRow(b, key, labelText){
+  var inp = el("input"); inp.type = "color"; inp.value = b[key];
+  inp.addEventListener("input", function(){ b[key] = inp.value; queue(); });
+  return rowWrap(labelText, inp);
+}
+
+function segRow(b, key, labelText, opts){
+  var box = el("div","seg");
+  opts.forEach(function(o){
+    var btn = el("button"); btn.textContent = o[1];
+    if(b[key] === o[0]) btn.className = "on";
+    btn.addEventListener("click", function(){
+      b[key] = o[0];
+      Array.prototype.forEach.call(box.children, function(c){ c.classList.remove("on"); });
+      btn.classList.add("on");
+      queue();
+    });
+    box.appendChild(btn);
+  });
+  return rowWrap(labelText, box);
+}
+
+function grid2(a, c){
+  var g = el("div","g2 row");
+  a.classList.remove("row"); c.classList.remove("row");
+  g.appendChild(a); g.appendChild(c);
+  return g;
+}
+
+function buildBody(b, card){
+  var body = el("div","bbody");
+
+  if(b.type === "text"){
+    var ta = el("textarea");
+    ta.value = b.text; ta.placeholder = "내용을 입력하세요.";
+    ta.addEventListener("input", function(){ b.text = ta.value; touchPrev(card,b); queue(); });
+    body.appendChild(rowWrap("내용", ta));
+
+    var fs = fontSelect(b.font);
+    var wsRow = rowWrap("굵기", weightSelect(b.font, b.weight));
+    fs.addEventListener("change", function(){
+      b.font = fs.value;
+      var ns = weightSelect(b.font, b.weight);
+      ns.addEventListener("change", function(){ b.weight = +ns.value; queue(); });
+      wsRow.replaceChild(ns, wsRow.lastChild);
+      b.weight = +ns.value;
+      loadNeeded(); queue();
+    });
+    wsRow.lastChild.addEventListener("change", function(){ b.weight = +wsRow.lastChild.value; queue(); });
+    body.appendChild(rowWrap("폰트", fs));
+    body.appendChild(wsRow);
+
+    body.appendChild(rangeRow(b,"size","글자 크기",8,220,"px"));
+    body.appendChild(rangeRow(b,"lh","줄 간격",100,300,"%"));
+    body.appendChild(rangeRow(b,"ls","자간",-10,40,"px"));
+    body.appendChild(segRow(b,"align","정렬",[["left","왼쪽"],["center","가운데"],["right","오른쪽"]]));
+    body.appendChild(grid2(colorRow(b,"color","글자색"), rangeRow(b,"opacity","불투명도",10,100,"%")));
+    body.appendChild(rangeRow(b,"mt","위 여백 추가",0,300,"px"));
+
+  } else if(b.type === "div"){
+    var st = el("select");
+    [["solid","실선"],["dashed","파선"],["dotted","점선"],["double","이중선"],
+     ["fade","그라데이션(양끝 흐림)"],["glyph","기호"]].forEach(function(o){
+      var op = el("option"); op.value = o[0]; op.textContent = o[1]; st.appendChild(op);
+    });
+    st.value = b.style;
+    body.appendChild(rowWrap("모양", st));
+
+    var gBox = el("div");
+    function buildGlyph(){
+      gBox.innerHTML = "";
+      if(b.style !== "glyph") return;
+      var gi = el("input"); gi.type = "text"; gi.value = b.glyph;
+      gi.addEventListener("input", function(){ b.glyph = gi.value; touchPrev(card,b); queue(); });
+      gBox.appendChild(rowWrap("기호", gi));
+      var gf = fontSelect(b.font);
+      gf.addEventListener("change", function(){ b.font = gf.value; loadNeeded(); queue(); });
+      gBox.appendChild(rowWrap("기호 폰트", gf));
+      gBox.appendChild(rangeRow(b,"size","기호 크기",8,160,"px"));
+    }
+    buildGlyph();
+    body.appendChild(gBox);
+
+    var lenRow = rangeRow(b,"len","길이",2,100,"%");
+    var thRow  = rangeRow(b,"t","두께",1,20,"px");
+    var lineBox = el("div");
+    function buildLine(){
+      lineBox.innerHTML = "";
+      if(b.style === "glyph") return;
+      lineBox.appendChild(lenRow); lineBox.appendChild(thRow);
+    }
+    buildLine();
+    body.appendChild(lineBox);
+
+    st.addEventListener("change", function(){
+      b.style = st.value; buildGlyph(); buildLine(); touchPrev(card,b); loadNeeded(); queue();
+    });
+
+    body.appendChild(segRow(b,"align","가로 위치",[["left","왼쪽"],["center","가운데"],["right","오른쪽"]]));
+    body.appendChild(colorRow(b,"color","색"));
+    body.appendChild(rangeRow(b,"mt","위 여백 추가",0,300,"px"));
+
+  } else {
+    var fi = el("input"); fi.type = "file"; fi.accept = "image/*";
+    fi.addEventListener("change", function(){
+      var f = fi.files && fi.files[0];
+      if(!f || !/^image\//.test(f.type)) return;
+      var fr = new FileReader();
+      fr.onload = function(){
+        var im = new Image();
+        im.onload = function(){ imgs[b.id] = im; touchPrev(card,b); render(); };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(f);
+    });
+    body.appendChild(rowWrap("이미지 파일", fi));
+    var hint = el("p","hint");
+    hint.textContent = "사진 블록을 열어둔 상태에서 드래그해 놓거나 붙여넣기(⌘V)해도 들어가요.";
+    body.appendChild(hint);
+    body.appendChild(rangeRow(b,"w","크기",5,100,"%"));
+    body.appendChild(rangeRow(b,"r","모서리 둥글기",0,200,"px"));
+    body.appendChild(segRow(b,"align","가로 위치",[["left","왼쪽"],["center","가운데"],["right","오른쪽"]]));
+    body.appendChild(rangeRow(b,"mt","위 여백 추가",0,300,"px"));
+  }
+
+  return body;
+}
+
+function previewText(b){
+  if(b.type === "text") return (b.text || "").replace(/\n/g," ").slice(0,40) || "(빈 텍스트)";
+  if(b.type === "div") return b.style === "glyph" ? ("기호  " + b.glyph) :
+    ({solid:"실선",dashed:"파선",dotted:"점선",double:"이중선",fade:"그라데이션"}[b.style] || "");
+  return imgs[b.id] ? "사진 있음" : "사진을 골라주세요";
+}
+function touchPrev(card, b){
+  var p = card.querySelector(".bprev");
+  if(p) p.textContent = previewText(b);
+}
+
+function buildCard(b){
+  var card = el("div","blk");
+  card.setAttribute("data-type", b.type);
+  card.setAttribute("data-id", b.id);
+  if(openSet[b.id]) card.classList.add("open");
+
+  var hd = el("div","bhd");
+  var tag = el("span","btag");
+  tag.textContent = b.type === "text" ? "텍스트" : (b.type === "div" ? "구분선" : "사진");
+  var pv = el("span","bprev"); pv.textContent = previewText(b);
+  var btns = el("div","bbtn");
+  [["up","↑"],["down","↓"],["dup","⧉"],["del","✕"]].forEach(function(o){
+    var bt = el("button"); bt.textContent = o[1]; bt.setAttribute("data-a", o[0]);
+    bt.title = {up:"위로",down:"아래로",dup:"복제",del:"삭제"}[o[0]];
+    btns.appendChild(bt);
+  });
+  hd.appendChild(tag); hd.appendChild(pv); hd.appendChild(btns);
+
+  hd.addEventListener("click", function(ev){
+    if(ev.target.closest(".bbtn")) return;
+    card.classList.toggle("open");
+    openSet[b.id] = card.classList.contains("open");
+  });
+
+  btns.addEventListener("click", function(ev){
+    var bt = ev.target.closest("button"); if(!bt) return;
+    var a = bt.getAttribute("data-a");
+    var i = doc.blocks.indexOf(b);
+    if(a === "up" && i > 0){ doc.blocks.splice(i,1); doc.blocks.splice(i-1,0,b); }
+    else if(a === "down" && i < doc.blocks.length-1){ doc.blocks.splice(i,1); doc.blocks.splice(i+1,0,b); }
+    else if(a === "dup"){
+      var c = JSON.parse(JSON.stringify(b)); c.id = uid();
+      if(imgs[b.id]) imgs[c.id] = imgs[b.id];
+      doc.blocks.splice(i+1,0,c); openSet[c.id] = true;
+    }
+    else if(a === "del"){
+      doc.blocks.splice(i,1); delete imgs[b.id]; delete openSet[b.id];
+    }
+    renderList(); queue();
+  });
+
+  card.appendChild(hd);
+  card.appendChild(buildBody(b, card));
+  return card;
+}
+
+function renderList(){
+  var list = $("blist");
+  list.innerHTML = "";
+  if(!doc.blocks.length){
+    var e = el("div","empty");
+    e.textContent = "위의 ＋ 버튼으로 블록을 추가해 보세요.";
+    list.appendChild(e);
+    return;
+  }
+  doc.blocks.forEach(function(b){ list.appendChild(buildCard(b)); });
+}
+
+/* ===================== 전역 컨트롤 ===================== */
+document.querySelector(".add").addEventListener("click", function(ev){
+  var bt = ev.target.closest("button"); if(!bt) return;
+  var t = bt.getAttribute("data-add");
+  var b = t === "text" ? defText() : (t === "div" ? defDiv() : defImg());
+  doc.blocks.push(b); openSet[b.id] = true;
+  renderList(); loadNeeded(); queue();
+});
+
+Array.prototype.forEach.call(document.querySelectorAll(".sechd"), function(h){
+  h.addEventListener("click", function(){ h.parentNode.classList.toggle("open"); });
+});
+
+function bindRange(id, outId, key, unit){
+  var inp = $(id), rv = $(outId);
+  inp.addEventListener("input", function(){
+    doc[key] = +inp.value; rv.textContent = inp.value + (unit||""); queue();
+  });
+}
+bindRange("pad","vPad","pad","px");
+bindRange("gap","vGap","gap","px");
+bindRange("ovA","vOv","ovA","%");
+
+$("preset").addEventListener("change", function(){
+  doc.preset = this.value;
+  $("customRow").style.display = this.value === "custom" ? "" : "none";
+  queue();
+});
+$("cw").addEventListener("input", function(){ doc.cw = +this.value; queue(); });
+$("ch").addEventListener("input", function(){ doc.ch = +this.value; queue(); });
+$("bgc").addEventListener("input", function(){ doc.bg = this.value; queue(); });
+$("ovC").addEventListener("input", function(){ doc.ovC = this.value; queue(); });
+$("transparent").addEventListener("change", function(){ doc.transparent = this.checked; queue(); });
+
+$("valign").addEventListener("click", function(ev){
+  var b = ev.target.closest("button"); if(!b) return;
+  Array.prototype.forEach.call(this.children, function(c){ c.classList.remove("on"); });
+  b.classList.add("on");
+  doc.valign = b.getAttribute("data-v");
+  queue();
+});
+
+$("bgFile").addEventListener("change", function(){
+  var f = this.files && this.files[0];
+  if(!f || !/^image\//.test(f.type)) return;
+  var fr = new FileReader();
+  fr.onload = function(){
+    var im = new Image();
+    im.onload = function(){ bgImg = im; render(); };
+    im.src = fr.result;
+  };
+  fr.readAsDataURL(f);
+});
+$("bgClear").addEventListener("click", function(){
+  bgImg = null; $("bgFile").value = ""; render();
+});
+
+/* 드래그 / 붙여넣기 → 열려 있는 사진 블록, 없으면 새 사진 블록 */
+function dropImage(file){
+  if(!file || !/^image\//.test(file.type)) return;
+  var target = null;
+  for(var i=0;i<doc.blocks.length;i++){
+    var b = doc.blocks[i];
+    if(b.type === "img" && openSet[b.id]){ target = b; break; }
+  }
+  if(!target){
+    for(var j=0;j<doc.blocks.length;j++){
+      if(doc.blocks[j].type === "img" && !imgs[doc.blocks[j].id]){ target = doc.blocks[j]; break; }
+    }
+  }
+  if(!target){ target = defImg(); doc.blocks.push(target); openSet[target.id] = true; }
+  var fr = new FileReader();
+  fr.onload = function(){
+    var im = new Image();
+    im.onload = function(){ imgs[target.id] = im; renderList(); render(); };
+    im.src = fr.result;
+  };
+  fr.readAsDataURL(file);
+}
+document.addEventListener("dragover", function(e){ e.preventDefault(); });
+document.addEventListener("drop", function(e){
+  e.preventDefault();
+  if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) dropImage(e.dataTransfer.files[0]);
+});
+document.addEventListener("paste", function(e){
+  var it = e.clipboardData && e.clipboardData.items; if(!it) return;
+  for(var i=0;i<it.length;i++){
+    if(it[i].type.indexOf("image") === 0){ dropImage(it[i].getAsFile()); break; }
+  }
+});
+
+/* 사용자 폰트 */
+$("fontFile").addEventListener("change", function(){
+  var files = Array.prototype.slice.call(this.files || []);
+  if(!files.length) return;
+  var pending = files.length, last = null;
+  files.forEach(function(file){
+    var fr = new FileReader();
+    fr.onload = function(){
+      var name = file.name.replace(/\.[^.]+$/,"");
+      var fam = "user-" + (++userSeq) + "-" + name.replace(/[^A-Za-z0-9가-힣_-]/g,"");
+      try{
+        var ff = new FontFace(fam, "url(" + fr.result + ")");
+        ff.load().then(function(f){
+          document.fonts.add(f);
+          FONTS[0].items.push({ l:name, f:fam, s:"u", w:[400] });
+          fontTried[fam] = Promise.resolve(true);
+          last = fam;
+          if(--pending === 0){ renderList(); render(); }
+        }).catch(function(){
+          if(--pending === 0){ renderList(); render(); }
+          alert("폰트를 읽지 못했어요: " + file.name);
+        });
+      }catch(err){ if(--pending === 0){ renderList(); render(); } }
+    };
+    fr.readAsDataURL(file);
+  });
+});
+
+/* 저장 */
+var dlApi = null;
+if(window.claude && typeof window.claude.use === "function"){
+  try{ window.claude.use("downloads").then(function(d){ dlApi = d; }).catch(function(){}); }catch(e){}
+}
+function fileName(){
+  var d = new Date(), p = function(n){ return (n<10?"0":"")+n; };
+  return "text-"+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+"-"+
+         p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+".png";
+}
+function saveFail(){ alert("저장이 막혀 있어요. 미리보기 이미지를 길게 누르거나 우클릭해서 저장해 주세요."); }
+$("dl").addEventListener("click", function(){
+  var name = fileName();
+  if(dlApi){
+    cv.toBlob(function(bl){
+      if(!bl){ saveFail(); return; }
+      dlApi.save({ filename:name, data:bl }).catch(function(e){
+        if(e && e.code === "declined") return;
+        saveFail();
+      });
+    }, "image/png");
+    return;
+  }
+  try{
+    var a = document.createElement("a");
+    a.download = name; a.href = outUrl || cv.toDataURL("image/png");
+    document.body.appendChild(a); a.click(); a.remove();
+  }catch(err){ saveFail(); }
+});
+
+$("reset").addEventListener("click", function(){
+  if(!confirm("블록과 설정을 전부 지울까요?")) return;
+  try{ localStorage.removeItem(KEY); }catch(e){}
+  location.reload();
+});
+
+/* ===================== 시작 ===================== */
+function applyGlobals(){
+  $("preset").value = doc.preset;
+  $("customRow").style.display = doc.preset === "custom" ? "" : "none";
+  $("cw").value = doc.cw; $("ch").value = doc.ch;
+  $("pad").value = doc.pad; $("vPad").textContent = doc.pad + "px";
+  $("gap").value = doc.gap; $("vGap").textContent = doc.gap + "px";
+  $("ovA").value = doc.ovA; $("vOv").textContent = doc.ovA + "%";
+  $("bgc").value = doc.bg; $("ovC").value = doc.ovC;
+  $("transparent").checked = !!doc.transparent;
+  Array.prototype.forEach.call($("valign").children, function(c){
+    c.classList.toggle("on", c.getAttribute("data-v") === doc.valign);
+  });
+}
+
+doc = load();
+if(!doc){
+  doc = blankDoc();
+  var t1 = defText();
+  t1.text = "요우는 제 왼손을 헐렁한 셔츠 앞자락 안쪽에 슬쩍 찔러 넣은 채, 오른손으로는 사키의 양갈래로 땋은 머리 한쪽 끝을 손가락에 둘둘 감아 쥐고 계단을 내려갔다.";
+  var d1 = defDiv(); d1.style = "fade"; d1.len = 24; d1.t = 2;
+  var t2 = defText();
+  t2.text = "요우";
+  t2.size = 26; t2.color = "#8d93a1"; t2.align = "center";
+  doc.blocks = [t1, d1, t2];
+  openSet[t1.id] = true;
+}
+applyGlobals();
+renderList();
+loadNeeded();
+render();
+
+})();
+</script>
+</body>
+</html>
