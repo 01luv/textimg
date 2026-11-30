@@ -137,6 +137,7 @@
               <option value="1080x1920">세로 1080 × 1920 (9:16)</option>
               <option value="1350x1080">가로 1350 × 1080 (5:4)</option>
               <option value="1920x1080">가로 1920 × 1080 (16:9)</option>
+              <option value="fit">내용에 꼭 맞춤 (여백만 남김)</option>
               <option value="auto">가로 1080 · 높이 자동</option>
               <option value="custom">직접 입력</option>
             </select>
@@ -144,6 +145,11 @@
           <div class="g2 row" id="customRow" style="display:none">
             <div><label>가로(px)</label><input type="number" id="cw" value="1080"></div>
             <div><label>세로(px)</label><input type="number" id="ch" value="1080"></div>
+          </div>
+          <div class="row" id="fitRow" style="display:none">
+            <label>최대 가로(px) · 이보다 길어지면 줄바꿈</label>
+            <input type="number" id="maxw" value="1080">
+            <p class="hint">텍스트 분량에 맞춰 가로·세로가 저절로 줄어들어요. 아래 '바깥 여백' 값이 그대로 상하좌우 여백이 돼요.</p>
           </div>
           <div class="row"><label>바깥 여백 <span class="rv" id="vPad"></span></label>
             <input type="range" id="pad" min="0" max="300" value="90"></div>
@@ -305,7 +311,7 @@ function defImg(){
 }
 
 function blankDoc(){
-  return { blocks:[], preset:"1080x1080", cw:1080, ch:1080,
+  return { blocks:[], preset:"1080x1080", cw:1080, ch:1080, maxw:1080,
     pad:90, gap:36, valign:"middle", bg:"#ffffff", transparent:false,
     ovA:0, ovC:"#ffffff" };
 }
@@ -513,19 +519,14 @@ function drawRule(c, b, x0, y, boxW){
 function canvasSize(){
   var p = doc.preset;
   if(p === "auto") return { W:1080, H:0, auto:true };
+  if(p === "fit") return { W: Math.max(100, +doc.maxw||1080), H:0, auto:true, fit:true };
   if(p === "custom") return { W: Math.max(50,+doc.cw||1080), H: Math.max(50,+doc.ch||1080), auto:false };
   var a = p.split("x");
   return { W:+a[0], H:+a[1], auto:false };
 }
 
-function render(){
-  if(!doc) return;
-  var cs = canvasSize(), W = cs.W;
-  var inner = Math.max(10, W - doc.pad*2);
-
-  mcv.width = 10; mcv.height = 10;
-
-  var meas = doc.blocks.map(function(b){
+function measureAll(inner){
+  return doc.blocks.map(function(b){
     var m = { b:b, h:0 };
     if(b.type === "text"){
       mctx.font = fontStr(b.weight, b.size, b.font);
@@ -545,6 +546,45 @@ function render(){
     }
     return m;
   });
+}
+
+/* 내용이 실제로 차지하는 가로 폭 (줄바꿈된 뒤 가장 긴 줄) */
+function contentWidth(meas){
+  var need = 0;
+  meas.forEach(function(m){
+    var b = m.b, i, w;
+    if(b.type === "text" && m.lines){
+      mctx.font = fontStr(b.weight, b.size, b.font);
+      for(i=0;i<m.lines.length;i++){
+        w = lineW(m.lines[i], m.sp2) * m.sx;
+        if(w > need) need = w;
+      }
+    } else if(b.type === "div" && b.style === "glyph"){
+      mctx.font = fontStr(b.weight, b.size, b.font);
+      w = lineW(b.glyph, 0);
+      if(w > need) need = w;
+    }
+  });
+  return need;
+}
+
+function render(){
+  if(!doc) return;
+
+  mcv.width = 10; mcv.height = 10;
+
+  var cs = canvasSize(), W = cs.W;
+  var inner = Math.max(10, W - doc.pad*2);
+  var meas = measureAll(inner);
+
+  if(cs.fit){
+    var need = Math.ceil(contentWidth(meas)) + 2;
+    if(need > 2 && need < inner){
+      inner = Math.max(10, need);
+      W = Math.round(inner + doc.pad*2);
+      meas = measureAll(inner);
+    }
+  }
 
   var contentH = 0;
   meas.forEach(function(m,i){ contentH += m.h + (i ? doc.gap : 0) + (m.b.mt||0); });
@@ -914,8 +954,14 @@ bindRange("ovA","vOv","ovA","%");
 $("preset").addEventListener("change", function(){
   doc.preset = this.value;
   $("customRow").style.display = this.value === "custom" ? "" : "none";
+  $("fitRow").style.display = this.value === "fit" ? "" : "none";
+  if(this.value === "fit"){
+    doc.pad = 30;
+    $("pad").value = 30; $("vPad").textContent = "30px";
+  }
   queue();
 });
+$("maxw").addEventListener("input", function(){ doc.maxw = +this.value; queue(); });
 $("cw").addEventListener("input", function(){ doc.cw = +this.value; queue(); });
 $("ch").addEventListener("input", function(){ doc.ch = +this.value; queue(); });
 $("bgc").addEventListener("input", function(){ doc.bg = this.value; queue(); });
@@ -1047,7 +1093,9 @@ $("reset").addEventListener("click", function(){
 function applyGlobals(){
   $("preset").value = doc.preset;
   $("customRow").style.display = doc.preset === "custom" ? "" : "none";
+  $("fitRow").style.display = doc.preset === "fit" ? "" : "none";
   $("cw").value = doc.cw; $("ch").value = doc.ch;
+  $("maxw").value = doc.maxw || 1080;
   $("pad").value = doc.pad; $("vPad").textContent = doc.pad + "px";
   $("gap").value = doc.gap; $("vGap").textContent = doc.gap + "px";
   $("ovA").value = doc.ovA; $("vOv").textContent = doc.ovA + "%";
