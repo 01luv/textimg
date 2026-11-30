@@ -65,6 +65,13 @@
     border-radius:8px;padding:9px 4px;font-size:12.5px;cursor:pointer;font-family:inherit}
   .seg button.on{background:var(--accent);color:#0f1116;border-color:var(--accent);font-weight:700}
   .rv{float:right;color:var(--tx);font-variant-numeric:tabular-nums;font-size:11.5px}
+  input.rin{float:right;width:66px;background:var(--panel2);color:var(--tx);
+    border:1px solid var(--line);border-radius:6px;padding:3px 5px;font-size:12px;
+    font-family:inherit;text-align:right;font-variant-numeric:tabular-nums;
+    -webkit-appearance:none;appearance:none;-moz-appearance:textfield}
+  input.rin::-webkit-outer-spin-button,input.rin::-webkit-inner-spin-button{
+    -webkit-appearance:none;margin:0}
+  label.lab-n{overflow:hidden;line-height:25px;margin-bottom:3px}
   .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--tx)}
   .chk input{width:17px;height:17px;accent-color:var(--accent)}
   .hint{font-size:11px;color:var(--tx2);margin-top:6px;line-height:1.55}
@@ -151,9 +158,9 @@
             <input type="number" id="maxw" value="1080">
             <p class="hint">텍스트 분량에 맞춰 가로·세로가 저절로 줄어들어요. 아래 '바깥 여백' 값이 그대로 상하좌우 여백이 돼요.</p>
           </div>
-          <div class="row"><label>바깥 여백 <span class="rv" id="vPad"></span></label>
+          <div class="row"><label class="lab-n">바깥 여백 (px) <input type="number" class="rin" id="vPad"></label>
             <input type="range" id="pad" min="0" max="300" value="90"></div>
-          <div class="row"><label>블록 사이 기본 간격 <span class="rv" id="vGap"></span></label>
+          <div class="row"><label class="lab-n">블록 사이 기본 간격 (px) <input type="number" class="rin" id="vGap"></label>
             <input type="range" id="gap" min="0" max="200" value="36"></div>
           <div class="row">
             <label>세로 위치</label>
@@ -170,7 +177,7 @@
             <input type="file" id="bgFile" accept="image/*">
           </div>
           <div class="g2 row">
-            <div><label>배경 덮개 <span class="rv" id="vOv"></span></label>
+            <div><label class="lab-n">배경 덮개 (%) <input type="number" class="rin" id="vOv"></label>
               <input type="range" id="ovA" min="0" max="100" value="0"></div>
             <div><label>덮개 색</label><input type="color" id="ovC" value="#ffffff"></div>
           </div>
@@ -692,21 +699,39 @@ function weightSelect(fam, cur){
 function rowWrap(labelText, node, rvNode){
   var r = el("div","row");
   if(labelText != null){
-    var l = el("label"); l.textContent = labelText;
-    if(rvNode) l.appendChild(rvNode);
+    var l = el("label");
+    l.appendChild(document.createTextNode(labelText + " "));
+    if(rvNode){ l.appendChild(rvNode); if(rvNode.className === "rin") l.className = "lab-n"; }
     r.appendChild(l);
   }
   r.appendChild(node);
   return r;
 }
 
-function rangeRow(b, key, labelText, min, max, unit){
-  var inp = el("input"); inp.type = "range"; inp.min = min; inp.max = max; inp.value = b[key];
-  var rv = el("span","rv"); rv.textContent = b[key] + (unit||"");
+/* 슬라이더 + 직접 입력 칸. lo/hi를 주면 타이핑으로는 슬라이더 범위를 넘어서도 넣을 수 있어요. */
+function rangeRow(b, key, labelText, min, max, unit, lo, hi){
+  var mn = (lo == null) ? min : lo, mx = (hi == null) ? max : hi;
+  var inp = el("input");
+  inp.type = "range"; inp.min = min; inp.max = max;
+  inp.value = Math.max(min, Math.min(max, b[key]));
+  var num = el("input","rin");
+  num.type = "number"; num.min = mn; num.max = mx; num.value = b[key];
   inp.addEventListener("input", function(){
-    b[key] = +inp.value; rv.textContent = inp.value + (unit||""); queue();
+    b[key] = +inp.value; num.value = inp.value; queue();
   });
-  return rowWrap(labelText, inp, rv);
+  function commit(final){
+    var v = parseFloat(num.value);
+    if(isNaN(v)) return;
+    v = Math.max(mn, Math.min(mx, v));
+    if(final){ num.value = v; }
+    b[key] = v;
+    inp.value = Math.max(min, Math.min(max, v));
+    queue();
+  }
+  num.addEventListener("input", function(){ commit(false); });
+  num.addEventListener("change", function(){ commit(true); });
+  num.addEventListener("blur", function(){ commit(true); });
+  return rowWrap(labelText + (unit ? " (" + unit + ")" : ""), inp, num);
 }
 
 function colorRow(b, key, labelText){
@@ -733,19 +758,50 @@ function segRow(b, key, labelText, opts){
 
 var gapRows = [];
 function gapRow(b){
+  var MN = -2000, MX = 2000;
   var inp = el("input");
-  inp.type = "range"; inp.min = -200; inp.max = 400; inp.value = (b.mt||0);
-  var rv = el("span","rv");
+  inp.type = "range"; inp.min = -200; inp.max = 400;
+  inp.value = Math.max(-200, Math.min(400, b.mt||0));
+  var num = el("input","rin");
+  num.type = "number"; num.min = MN; num.max = MX; num.value = (b.mt||0);
+
+  var r = el("div","row");
+  var l = el("label","lab-n");
+  var txt = document.createTextNode("");
+  l.appendChild(txt); l.appendChild(num);
+  r.appendChild(l); r.appendChild(inp);
+
   function upd(){
     var i = doc.blocks.indexOf(b);
     var base = (i > 0) ? doc.gap : 0;
-    var sign = (b.mt||0) >= 0 ? "+" : "";
-    rv.textContent = sign + (b.mt||0) + "px (실제 " + Math.round(base + (b.mt||0)) + "px)";
+    txt.nodeValue = "이 블록 위 간격 (px) · 실제 " + Math.round(base + (b.mt||0)) + "px ";
+    num.value = (b.mt||0);
+    inp.value = Math.max(-200, Math.min(400, b.mt||0));
   }
-  inp.addEventListener("input", function(){ b.mt = +inp.value; upd(); queue(); });
+  inp.addEventListener("input", function(){
+    b.mt = +inp.value; num.value = inp.value; upd0(); queue();
+  });
+  function upd0(){
+    var i = doc.blocks.indexOf(b);
+    var base = (i > 0) ? doc.gap : 0;
+    txt.nodeValue = "이 블록 위 간격 (px) · 실제 " + Math.round(base + (b.mt||0)) + "px ";
+  }
+  function commit(final){
+    var v = parseFloat(num.value);
+    if(isNaN(v)) return;
+    v = Math.max(MN, Math.min(MX, v));
+    if(final) num.value = v;
+    b.mt = v;
+    inp.value = Math.max(-200, Math.min(400, v));
+    upd0(); queue();
+  }
+  num.addEventListener("input", function(){ commit(false); });
+  num.addEventListener("change", function(){ commit(true); });
+  num.addEventListener("blur", function(){ commit(true); });
+
   upd();
-  gapRows.push({ b:b, rv:rv, upd:upd });
-  return rowWrap("이 블록 위 간격", inp, rv);
+  gapRows.push({ b:b, rv:num, upd:upd });
+  return r;
 }
 
 function grid2(a, c){
@@ -778,12 +834,12 @@ function buildBody(b, card){
     body.appendChild(rowWrap("폰트", fs));
     body.appendChild(wsRow);
 
-    body.appendChild(rangeRow(b,"size","글자 크기",8,220,"px"));
-    body.appendChild(rangeRow(b,"lh","줄 간격",100,300,"%"));
-    body.appendChild(rangeRow(b,"ls","자간",-10,40,"px"));
-    body.appendChild(rangeRow(b,"xs","장평 (가로 폭)",40,200,"%"));
+    body.appendChild(rangeRow(b,"size","글자 크기",8,220,"px",1,2000));
+    body.appendChild(rangeRow(b,"lh","줄 간격",100,300,"%",20,1000));
+    body.appendChild(rangeRow(b,"ls","자간",-10,40,"px",-500,500));
+    body.appendChild(rangeRow(b,"xs","장평 · 가로 폭",40,200,"%",5,500));
     body.appendChild(segRow(b,"align","정렬",[["left","왼쪽"],["center","가운데"],["right","오른쪽"]]));
-    body.appendChild(grid2(colorRow(b,"color","글자색"), rangeRow(b,"opacity","불투명도",10,100,"%")));
+    body.appendChild(grid2(colorRow(b,"color","글자색"), rangeRow(b,"opacity","불투명도",10,100,"%",0,100)));
     body.appendChild(gapRow(b));
 
   } else if(b.type === "div"){
@@ -805,13 +861,13 @@ function buildBody(b, card){
       var gf = fontSelect(b.font);
       gf.addEventListener("change", function(){ b.font = gf.value; loadNeeded(); queue(); });
       gBox.appendChild(rowWrap("기호 폰트", gf));
-      gBox.appendChild(rangeRow(b,"size","기호 크기",8,160,"px"));
+      gBox.appendChild(rangeRow(b,"size","기호 크기",8,160,"px",1,2000));
     }
     buildGlyph();
     body.appendChild(gBox);
 
-    var lenRow = rangeRow(b,"len","길이",2,100,"%");
-    var thRow  = rangeRow(b,"t","두께",1,20,"px");
+    var lenRow = rangeRow(b,"len","길이",2,100,"%",1,100);
+    var thRow  = rangeRow(b,"t","두께",1,20,"px",1,500);
     var lineBox = el("div");
     function buildLine(){
       lineBox.innerHTML = "";
@@ -846,8 +902,8 @@ function buildBody(b, card){
     var hint = el("p","hint");
     hint.textContent = "사진 블록을 열어둔 상태에서 드래그해 놓거나 붙여넣기(⌘V)해도 들어가요.";
     body.appendChild(hint);
-    body.appendChild(rangeRow(b,"w","크기",5,100,"%"));
-    body.appendChild(rangeRow(b,"r","모서리 둥글기",0,200,"px"));
+    body.appendChild(rangeRow(b,"w","크기",5,100,"%",1,400));
+    body.appendChild(rangeRow(b,"r","모서리 둥글기",0,200,"px",0,2000));
     body.appendChild(segRow(b,"align","가로 위치",[["left","왼쪽"],["center","가운데"],["right","오른쪽"]]));
     body.appendChild(gapRow(b));
   }
@@ -938,18 +994,30 @@ Array.prototype.forEach.call(document.querySelectorAll(".sechd"), function(h){
   h.addEventListener("click", function(){ h.parentNode.classList.toggle("open"); });
 });
 
-function bindRange(id, outId, key, unit){
-  var inp = $(id), rv = $(outId);
+function refreshGaps(){ gapRows.forEach(function(g){ g.upd(); }); }
+function bindRange(id, outId, key, lo, hi){
+  var inp = $(id), num = $(outId);
+  var mn = (lo == null) ? +inp.min : lo, mx = (hi == null) ? +inp.max : hi;
+  num.min = mn; num.max = mx;
   inp.addEventListener("input", function(){
-    doc[key] = +inp.value; rv.textContent = inp.value + (unit||""); queue();
+    doc[key] = +inp.value; num.value = inp.value; refreshGaps(); queue();
   });
+  function commit(final){
+    var v = parseFloat(num.value);
+    if(isNaN(v)) return;
+    v = Math.max(mn, Math.min(mx, v));
+    if(final) num.value = v;
+    doc[key] = v;
+    inp.value = Math.max(+inp.min, Math.min(+inp.max, v));
+    refreshGaps(); queue();
+  }
+  num.addEventListener("input", function(){ commit(false); });
+  num.addEventListener("change", function(){ commit(true); });
+  num.addEventListener("blur", function(){ commit(true); });
 }
-bindRange("pad","vPad","pad","px");
-bindRange("gap","vGap","gap","px");
-$("gap").addEventListener("input", function(){
-  gapRows.forEach(function(g){ g.upd(); });
-});
-bindRange("ovA","vOv","ovA","%");
+bindRange("pad","vPad","pad",0,2000);
+bindRange("gap","vGap","gap",-500,2000);
+bindRange("ovA","vOv","ovA",0,100);
 
 $("preset").addEventListener("change", function(){
   doc.preset = this.value;
@@ -957,7 +1025,7 @@ $("preset").addEventListener("change", function(){
   $("fitRow").style.display = this.value === "fit" ? "" : "none";
   if(this.value === "fit"){
     doc.pad = 30;
-    $("pad").value = 30; $("vPad").textContent = "30px";
+    $("pad").value = 30; $("vPad").value = 30;
   }
   queue();
 });
@@ -1096,9 +1164,9 @@ function applyGlobals(){
   $("fitRow").style.display = doc.preset === "fit" ? "" : "none";
   $("cw").value = doc.cw; $("ch").value = doc.ch;
   $("maxw").value = doc.maxw || 1080;
-  $("pad").value = doc.pad; $("vPad").textContent = doc.pad + "px";
-  $("gap").value = doc.gap; $("vGap").textContent = doc.gap + "px";
-  $("ovA").value = doc.ovA; $("vOv").textContent = doc.ovA + "%";
+  $("pad").value = Math.min(300, doc.pad); $("vPad").value = doc.pad;
+  $("gap").value = Math.max(0, Math.min(200, doc.gap)); $("vGap").value = doc.gap;
+  $("ovA").value = doc.ovA; $("vOv").value = doc.ovA;
   $("bgc").value = doc.bg; $("ovC").value = doc.ovC;
   $("transparent").checked = !!doc.transparent;
   Array.prototype.forEach.call($("valign").children, function(c){
