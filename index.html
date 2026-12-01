@@ -185,6 +185,17 @@
         </div>
       </div>
 
+      <div class="sec" id="secFx">
+        <div class="sechd">케이브덕 레이아웃 · 모서리 글자</div>
+        <div class="secbody">
+          <div class="row"><label class="chk"><input type="checkbox" id="fxOn"> 모서리 글자 켜기</label>
+            <p class="hint">블록 흐름과 상관없이 <b>왼쪽 위</b>·<b>오른쪽 아래</b> 모서리에 고정으로 얹혀요. 캔버스 크기를 바꿔도 모서리에 그대로 붙어 있어서, 같은 글을 정사각형·세로형으로 여러 번 뽑을 때 편해요.</p></div>
+          <div id="fxBody"></div>
+          <div class="row"><button class="gh" id="fxPreset" style="width:100%">케이브덕 기본 배치로 맞추기</button>
+            <p class="hint">세로 가운데 정렬 · 바깥 여백 90 · 텍스트 블록 왼쪽 정렬 · 모서리 글자 켜기를 한 번에 적용해요.</p></div>
+        </div>
+      </div>
+
       <div class="sec" id="secFont">
         <div class="sechd">폰트 직접 추가</div>
         <div class="secbody">
@@ -320,7 +331,7 @@ function defImg(){
 function blankDoc(){
   return { blocks:[], preset:"1080x1080", cw:1080, ch:1080, maxw:1080,
     pad:90, gap:36, valign:"middle", bg:"#ffffff", transparent:false,
-    ovA:0, ovC:"#ffffff" };
+    ovA:0, ovC:"#ffffff", fx:defFx() };
 }
 
 /* ===================== 저장/복원 ===================== */
@@ -420,6 +431,7 @@ function loadNeeded(){
   doc.blocks.forEach(function(b){
     if(b.type === "text" || (b.type === "div" && b.style === "glyph")) need[b.font] = 1;
   });
+  if(doc.fx && doc.fx.on) need[doc.fx.font] = 1;
   var ps = Object.keys(need).filter(function(f){ return !fontTried[f]; })
     .map(function(f){ return ensureFont(findFont(f)); });
   if(ps.length) Promise.all(ps).then(function(){ render(); syncWarn(); });
@@ -651,6 +663,7 @@ function render(){
     y += m.h;
   });
 
+  drawFixed(W, H);
   publish();
 }
 
@@ -1157,8 +1170,120 @@ $("reset").addEventListener("click", function(){
   location.reload();
 });
 
+/* ===================== 케이브덕 · 모서리 고정 글자 ===================== */
+function defFx(){
+  return { on:false, font:"Noto Sans KR", weight:500, m:60, gap:8,
+    tl:{ t:"", size:24, ls:5, color:"#6b7280" },
+    b1:{ t:"", size:34, ls:1, color:"#6b7280" },
+    b2:{ t:"", size:22, ls:1, color:"#6b7280" } };
+}
+
+function drawFixed(W, H){
+  var f = doc.fx;
+  if(!f || !f.on) return;
+  var m = f.m, innerW = Math.max(10, W - m*2);
+  ctx.save();
+  ctx.textBaseline = "top";
+
+  if(f.tl.t){
+    ctx.fillStyle = f.tl.color;
+    ctx.font = fontStr(f.weight, f.tl.size, f.font);
+    mctx.font = ctx.font;
+    drawLine(ctx, f.tl.t, m, m, f.tl.ls, "left", innerW);
+  }
+
+  var h1 = f.b1.t ? f.b1.size*1.25 : 0;
+  var h2 = f.b2.t ? f.b2.size*1.25 : 0;
+  var tot = h1 + h2 + ((h1 && h2) ? f.gap : 0);
+  var y = H - m - tot;
+  if(f.b1.t){
+    ctx.fillStyle = f.b1.color;
+    ctx.font = fontStr(f.weight, f.b1.size, f.font);
+    mctx.font = ctx.font;
+    drawLine(ctx, f.b1.t, m, y + (h1 - f.b1.size)/2, f.b1.ls, "right", innerW);
+    y += h1 + f.gap;
+  }
+  if(f.b2.t){
+    ctx.fillStyle = f.b2.color;
+    ctx.font = fontStr(f.weight, f.b2.size, f.font);
+    mctx.font = ctx.font;
+    drawLine(ctx, f.b2.t, m, y + (h2 - f.b2.size)/2, f.b2.ls, "right", innerW);
+  }
+  ctx.restore();
+}
+
+function fxTextRow(o, labelText, ph){
+  var i = el("input");
+  i.type = "text"; i.value = o.t; if(ph) i.placeholder = ph;
+  i.addEventListener("input", function(){ o.t = i.value; queue(); });
+  return rowWrap(labelText, i);
+}
+
+function buildFx(){
+  var f = doc.fx, host = $("fxBody");
+  host.innerHTML = "";
+
+  var fs = fontSelect(f.font);
+  var wsRow = rowWrap("굵기", weightSelect(f.font, f.weight));
+  function bindW(){
+    var ns = wsRow.lastChild;
+    ns.addEventListener("change", function(){ f.weight = +ns.value; queue(); });
+  }
+  fs.addEventListener("change", function(){
+    f.font = fs.value;
+    var ns = weightSelect(f.font, f.weight);
+    wsRow.replaceChild(ns, wsRow.lastChild);
+    f.weight = +ns.value;
+    bindW(); loadNeeded(); queue();
+  });
+  bindW();
+  host.appendChild(rowWrap("모서리 글자 폰트", fs));
+  host.appendChild(wsRow);
+  host.appendChild(rangeRow(f, "m", "모서리 여백", 0, 300, "px", 0, 2000));
+
+  host.appendChild(fxTextRow(f.tl, "왼쪽 위 글자", "비워두면 안 나와요"));
+  host.appendChild(grid2(rangeRow(f.tl, "size", "크기", 8, 120, "px", 1, 600),
+                         rangeRow(f.tl, "ls", "자간", -5, 30, "px", -200, 300)));
+  host.appendChild(colorRow(f.tl, "color", "왼쪽 위 색"));
+
+  host.appendChild(fxTextRow(f.b1, "오른쪽 아래 · 큰 글자", "예: 요우"));
+  host.appendChild(grid2(rangeRow(f.b1, "size", "크기", 8, 160, "px", 1, 600),
+                         rangeRow(f.b1, "ls", "자간", -5, 30, "px", -200, 300)));
+  host.appendChild(colorRow(f.b1, "color", "큰 글자 색"));
+
+  host.appendChild(fxTextRow(f.b2, "오른쪽 아래 · 작은 글자", "예: TP"));
+  host.appendChild(grid2(rangeRow(f.b2, "size", "크기", 8, 120, "px", 1, 600),
+                         rangeRow(f.b2, "ls", "자간", -5, 30, "px", -200, 300)));
+  host.appendChild(colorRow(f.b2, "color", "작은 글자 색"));
+
+  host.appendChild(rangeRow(f, "gap", "큰 글자·작은 글자 사이", 0, 80, "px", 0, 500));
+}
+
+function applyFx(){
+  $("fxOn").checked = !!doc.fx.on;
+  buildFx();
+}
+
+$("fxOn").addEventListener("change", function(){
+  doc.fx.on = this.checked; loadNeeded(); queue();
+});
+
+$("fxPreset").addEventListener("click", function(){
+  if(!confirm("케이브덕 기본 배치로 맞출까요?\n세로 가운데 정렬 · 바깥 여백 90 · 텍스트 블록 왼쪽 정렬로 바뀌어요.")) return;
+  var f = doc.fx;
+  f.on = true; f.font = "Noto Sans KR"; f.weight = 500; f.m = 60; f.gap = 8;
+  f.tl = { t:"", size:24, ls:5, color:"#6b7280" };
+  f.b1 = { t:"이름", size:34, ls:1, color:"#6b7280" };
+  f.b2 = { t:"TP", size:22, ls:1, color:"#6b7280" };
+  doc.valign = "middle"; doc.pad = 90;
+  doc.blocks.forEach(function(b){ if(b.type === "text") b.align = "left"; });
+  $("secFx").classList.add("open");
+  applyGlobals(); renderList(); loadNeeded(); queue();
+});
+
 /* ===================== 시작 ===================== */
 function applyGlobals(){
+  if(!doc.fx) doc.fx = defFx();
   $("preset").value = doc.preset;
   $("customRow").style.display = doc.preset === "custom" ? "" : "none";
   $("fitRow").style.display = doc.preset === "fit" ? "" : "none";
@@ -1172,6 +1297,7 @@ function applyGlobals(){
   Array.prototype.forEach.call($("valign").children, function(c){
     c.classList.toggle("on", c.getAttribute("data-v") === doc.valign);
   });
+  applyFx();
 }
 
 doc = load();
